@@ -3,7 +3,21 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Google Antigravity Windows desktop floating island plugin.",
+  "description": "Always-on-top Windows Dynamic Island & floating chat HUD plugin for Google Antigravity — zero focus stealing, fullscreen alerts, command approval, send messages & read full AI replies.",
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "agy-plugin",
+    "google-antigravity",
+    "dynamic-island",
+    "floating-window",
+    "always-on-top",
+    "hud",
+    "windows",
+    "ai-agent",
+    "command-approval",
+    "desktop-companion"
+  ],
   "license": "MIT",
   "author": "GloomyBunny",
   "repository": {

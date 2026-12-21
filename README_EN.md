@@ -2,7 +2,7 @@
 
 # Agy Island
 
-**Minimalist Interactive Floating Island Plugin for Google Antigravity on Windows**
+**Always-on-Top Interactive Dynamic Island & Floating Chat HUD Plugin for Google Antigravity on Windows**
 
 ![version](https://img.shields.io/badge/version-1.0.0-blue)
 ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)
@@ -12,7 +12,7 @@
 
 </div>
 
-A minimalist, focus-free floating primary & satellite island plugin for Google Antigravity on Windows. It rests quietly along your screen edge or taskbar empty space as a live status island, and expands on click or global hotkey (default `Alt+Q`, customizable via recorder) into a real-time chat panel synced bidirectionally with Antigravity — complete with concurrent multi-island tracking, non-intrusive notification cards, one-click host focus, and regex command gating.
+An always-on-top, zero-focus-stealing Windows Dynamic Island HUD and floating chat panel for Google Antigravity. It rests unobtrusively along your screen edge or taskbar empty space (with optional always-on fullscreen monitoring and automatic urgent alert pop-ups over fullscreen apps). Click or press a global hotkey (default `Alt+Q`, customizable via recorder) to open a bidirectionally synced chat window — **type and send new messages, read full Markdown AI replies, approve gated commands without stealing focus, and track concurrent multi-island sessions without ever Alt-Tabbing back to the main window**.
 
 ## Preview
 
@@ -32,11 +32,11 @@ A minimalist, focus-free floating primary & satellite island plugin for Google A
 
 ## Key Features
 
-- **Primary / Satellite Multi-Island Architecture**: 1 primary island + up to 4 concurrent satellite islands (`AUTO` ephemeral / `PIN` persistent, max 5 total). Capsules in the same dock zone automatically spread out without overlapping, and support independent dragging and queue snap-back.
-- **Flexible Docking & Layered `Esc` Exit**: Magnetically docks to top/left/right screen edges, left/right taskbar empty space, or full-height side-dock reading mode. Pressing `Esc` exits cleanly layer by layer (close overlays → exit side-dock → collapse panel and restore focus).
-- **100% Official APIs & Real-Time Bidirectional Sync**: Built strictly on official Antigravity local APIs (`ConversationService`, `agentapi send-message --as-user`, `hooks.json`, and byte-offset incremental `transcript.jsonl` streaming) with zero third-party plugin dependencies.
-- **Decoupled Command Gate & AI Question Alerts**: Defaults to `host_default` (delegates to Antigravity's native permission policy), with optional `custom_rules` regex gating on terminal `CommandLine` (including ReDoS safety validation & caching). AI clarification prompts always surface as dedicated alert cards.
-- **Themes, Wallpaper Studio & High-Refresh Spring Motion**: 6 built-in themes (Obsidian / Titanium / Warm / Daylight / System / Custom), 8 quick accent colors, custom panel wallpaper, Acrylic frosted-glass backdrop, and 30–120 FPS critically-damped spring physics.
+- **Always-on-Top Zero-Focus Monitoring & Fullscreen Alerts**: Native Win32 non-activating overlay that docks cleanly to top/left/right screen edges or taskbar empty space. Supports fullscreen auto-hide or always-visible fullscreen monitoring, while urgent command approvals and AI questions automatically surface above fullscreen apps without stealing focus.
+- **Floating Mini-Chat & Full Markdown AI Replies**: Press the global hotkey (default `Alt+Q`) to expand a floating chat panel synced with Antigravity — type and send new messages, switch/create sessions, attach screenshots, or snap to a full-height side dock to read complete AI replies with GFM tables, syntax highlighting, collapsible code blocks, and reply navigation shortcuts.
+- **Primary / Satellite Multi-Island Architecture**: 1 primary island + up to 4 concurrent satellite islands (`AUTO` ephemeral / `PIN` persistent, max 5 total) with automatic non-overlapping layout, drag-and-drop positioning, queue snap-back, and layered `Esc` exit that seamlessly restores focus to your previous foreground window.
+- **Non-Intrusive Command Approval & AI Question Cards**: Defaults to `host_default` (delegates to Antigravity's native permission policy), with optional `custom_rules` regex gating to approve or deny terminal `CommandLine` calls directly from top-edge cards without stealing focus (including ReDoS safety checks & caching). AI clarification prompts always appear as dedicated alert cards.
+- **100% Official APIs & High-Refresh Theme Studio**: Built strictly on official Antigravity local APIs (`ConversationService`, `agentapi send-message --as-user`, `hooks.json`, and byte-offset incremental `transcript.jsonl` streaming) with zero third-party plugin dependencies, 6 built-in themes, custom accents/wallpapers, Acrylic backdrop, and 30–120 FPS spring physics.
 
 ## System Requirements
 

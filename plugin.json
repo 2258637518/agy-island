@@ -1,7 +1,7 @@
 {
   "name": "agy-island",
   "displayName": "Agy Island",
-  "description": "Google Antigravity Windows 桌面悬浮主/子岛：支持屏幕边缘与任务栏停靠、多槽位并发追踪、实时双向对话与正则命令门控。",
+  "description": "Google Antigravity Windows 桌面置顶交互式灵动岛（悬浮窗 / HUD）：支持屏幕边缘与任务栏停靠、全屏置顶与紧急审批弹出、不抢焦点监控、全局快捷键呼出小窗发新消息、直接阅读 AI 完整 Markdown 回复、多任务并发追踪与正则命令审批门控。",
   "version": "1.0.0",
   "logo": "assets/logo.svg",
   "author": {
