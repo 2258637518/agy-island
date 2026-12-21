@@ -1,8 +1,10 @@
 param(
   [switch]$Deploy,
   [switch]$Rollback,
-  [string]$TargetDir = 'G:\agy-plugins\agy-island',
-  [string]$BackupRoot = 'G:\agy-plugins\.agy-island-backups'
+  # Dev deploy target: -TargetDir > $env:AGY_ISLAND_DEPLOY_DIR > official per-user plugin folder.
+  [string]$TargetDir = $(if ($env:AGY_ISLAND_DEPLOY_DIR) { $env:AGY_ISLAND_DEPLOY_DIR } else { Join-Path $env:USERPROFILE '.gemini\config\plugins\agy-island' }),
+  # Keep backups outside the plugins folder so the host never scans them as plugins.
+  [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'agy-island\deploy-backups')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -89,7 +91,7 @@ function Sync-DirectoryInPlace {
 }
 
 $syncDirs = @('assets', 'hooks', 'skills', 'sidecars', 'ui')
-$syncRootFiles = @('plugin.json', 'hooks.json', 'README.md', 'LICENSE', 'CHANGELOG.md')
+$syncRootFiles = @('plugin.json', 'hooks.json', 'README.md', 'LICENSE', 'CHANGELOG.md', 'install.ps1', 'install.cmd')
 
 if ($Rollback) {
   if (-not (Test-Path $BackupRoot)) {
@@ -127,6 +129,7 @@ foreach ($rel in $required) {
   }
 }
 
+Write-Host "[deploy] Target: $TargetDir"
 # Backup existing deployment if present
 if (Test-Path $TargetDir) {
   New-Item -ItemType Directory -Force -Path $BackupRoot | Out-Null
