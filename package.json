@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Always-on-top Windows Dynamic Island & floating chat HUD plugin for Google Antigravity — zero focus stealing, fullscreen alerts, command approval, send messages & read full AI replies.",
+  "description": "Google Antigravity Windows 全屏置顶灵动岛 & 悬浮对话小窗：不抢焦点监控、全局快捷键呼出、小窗发新消息、直看 AI 完整回复与命令审批。| Always-on-top Windows Dynamic Island & floating chat HUD for Antigravity — zero focus stealing, fullscreen alerts, command approval & full Markdown replies.",
   "keywords": [
     "antigravity",
     "antigravity-plugin",
