@@ -733,6 +733,12 @@ void CapsuleWindow::SyncCardPopup() {
           if (cb_.onCardAction) cb_.onCardAction(cardId, actionId);
         },
         .onBodyClick = [this](const std::wstring& cardId) {
+          if (display_.card.type == L"turn_complete") {
+            suppressedCardId_ = cardId;
+            if (cb_.onCardAction) cb_.onCardAction(cardId, L"dismiss");
+            if (cb_.onExpandRequested) cb_.onExpandRequested();
+            return;
+          }
           if (cb_.onCardAction) cb_.onCardAction(cardId, L"open_panel");
         },
     });
@@ -2182,8 +2188,8 @@ LRESULT CapsuleWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         if (IsTaskbarDocked()) {
           sm_.CancelPointer();
           if (IsInlineSummaryActive() && cb_.onCardAction) {
-            cb_.onCardAction(display_.card.cardId, L"open_panel");
-            return 0;
+            suppressedCardId_ = display_.card.cardId;
+            cb_.onCardAction(display_.card.cardId, L"dismiss");
           }
           if (cb_.onExpandRequested) cb_.onExpandRequested();
           return 0;

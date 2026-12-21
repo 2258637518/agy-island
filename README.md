@@ -46,7 +46,7 @@ Windows 桌面极简交互式悬浮主/子岛插件：平时作为无焦点状�
 在 PowerShell 中运行：
 
 ```powershell
-irm https://github.com/GloomyBunny/agy-island/releases/latest/download/install.ps1 | iex
+irm https://github.com/2258637518/agy-island/releases/latest/download/install.ps1 | iex
 ```
 
 脚本会自动完成以下全部步骤：
@@ -56,12 +56,12 @@ irm https://github.com/GloomyBunny/agy-island/releases/latest/download/install.p
 
 ### 方式二：离线包双击安装
 
-1. 从 [Releases](https://github.com/GloomyBunny/agy-island/releases) 下载 `agy-island-win-x64.zip` 并解压。
+1. 从 [Releases](https://github.com/2258637518/agy-island/releases) 下载 `agy-island-win-x64.zip` 并解压。
 2. 双击解压目录内的 `install.cmd`，按提示完成环境检查与安装。
 
 ### 方式三：手动解压安装
 
-从 [Releases](https://github.com/GloomyBunny/agy-island/releases) 下载 `agy-island-win-x64.zip`，将其中的 `agy-island` 文件夹放入 `%USERPROFILE%\.gemini\config\plugins\`。
+从 [Releases](https://github.com/2258637518/agy-island/releases) 下载 `agy-island-win-x64.zip`，将其中的 `agy-island` 文件夹放入 `%USERPROFILE%\.gemini\config\plugins\`。
 
 ### 启用与使用
 
@@ -125,9 +125,9 @@ npm run rollback
 
 **One-line install / update (PowerShell):**
 ```powershell
-irm https://github.com/GloomyBunny/agy-island/releases/latest/download/install.ps1 | iex
+irm https://github.com/2258637518/agy-island/releases/latest/download/install.ps1 | iex
 ```
-Or download `agy-island-win-x64.zip` from [Releases](https://github.com/GloomyBunny/agy-island/releases), extract it, and double-click `install.cmd`. Requires Windows 10 1809+ / 11 x64, Node.js ≥ 20, and the WebView2 Runtime.
+Or download `agy-island-win-x64.zip` from [Releases](https://github.com/2258637518/agy-island/releases), extract it, and double-click `install.cmd`. Requires Windows 10 1809+ / 11 x64, Node.js ≥ 20, and the WebView2 Runtime.
 
 **Build from source:** `npm run build:native && npm test && npm run package` (requires Visual Studio 2022+ with C++ workload).
 

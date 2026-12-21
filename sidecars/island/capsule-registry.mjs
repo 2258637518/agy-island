@@ -310,18 +310,6 @@ export class CapsuleRegistry extends EventEmitter {
           this.#clearSlotTimer(slot);
         }
       }
-
-      // If user already read this finished auto satellite and switched to another conversation, reclaim immediately.
-      if (
-        reclaimMode === 'burn_after_read' &&
-        slot.readAfterReply &&
-        activeConversationId &&
-        activeConversationId !== convId
-      ) {
-        this.#clearSlotTimer(slot);
-        this.#satellites.delete(slotId);
-        changed = true;
-      }
     }
 
     if (changed && !silent) this.#emitChanged();
@@ -537,17 +525,29 @@ export class CapsuleRegistry extends EventEmitter {
   }
 
   /**
-   * Called when the shared panel collapses: triggers burn_after_read cleanup for read finished auto satellites.
+   * Called when an independent panel (or all panels) collapses: triggers burn_after_read cleanup
+   * for read finished auto satellites.
    */
-  onPanelCollapsed({ settings = {} } = {}) {
+  onPanelCollapsed({ settings = {}, slotId = '', slotIds = null } = {}) {
     if ((settings.satelliteReclaimMode || 'burn_after_read') !== 'burn_after_read') {
       return false;
     }
+    const cleanSlotId = String(slotId || '').trim();
+    const hasFilter =
+      Boolean(cleanSlotId) || (Array.isArray(slotIds) && slotIds.length > 0);
+    const targetIds = hasFilter
+      ? new Set([
+          ...(Array.isArray(slotIds) ? slotIds.map((x) => String(x || '').trim()).filter(Boolean) : []),
+          ...(cleanSlotId ? [cleanSlotId] : []),
+        ])
+      : null;
+
     let removed = false;
-    for (const [slotId, slot] of Array.from(this.#satellites.entries())) {
+    for (const [id, slot] of Array.from(this.#satellites.entries())) {
+      if (targetIds && !targetIds.has(id)) continue;
       if (slot.kind === 'auto' && slot.readAfterReply) {
         this.#clearSlotTimer(slot);
-        this.#satellites.delete(slotId);
+        this.#satellites.delete(id);
         removed = true;
       }
     }

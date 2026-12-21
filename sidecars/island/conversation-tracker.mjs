@@ -39,6 +39,8 @@ export class ConversationTracker {
   #refreshSeq = 0;
   #pollTimer = null;
   #listeners = new Set();
+  #convRelationCache = new Map(); // convId -> { isSubagent, parentConversationId, rootConversationId, archived, checkedAt }
+  #inflightMetaChecks = new Map(); // convId -> Promise
 
   constructor({
     lsAddress = process.env.ANTIGRAVITY_LS_ADDRESS || '',
@@ -250,6 +252,146 @@ export class ConversationTracker {
       archived: Boolean(conv.annotations?.archived),
       parentConversationId: conv.metadata?.parentConversationId || '',
     };
+  }
+
+  #cacheConvRelation(convId, entry) {
+    if (!convId) return;
+    if (this.#convRelationCache.has(convId)) {
+      this.#convRelationCache.delete(convId);
+    }
+    this.#convRelationCache.set(convId, entry);
+    while (this.#convRelationCache.size > 256) {
+      const oldestKey = this.#convRelationCache.keys().next().value;
+      if (!oldestKey) break;
+      this.#convRelationCache.delete(oldestKey);
+    }
+  }
+
+  isKnownSubagent(conversationId) {
+    const cleanId = String(conversationId || '').trim();
+    if (!cleanId) return false;
+    const cached = this.#convRelationCache.get(cleanId);
+    return Boolean(cached && cached.isSubagent === true);
+  }
+
+  async inspectConversationEligibility(conversationId) {
+    const cleanId = String(conversationId || '').trim();
+    if (!CONV_ID_RE.test(cleanId)) {
+      return {
+        eligible: false,
+        isSubagent: false,
+        archived: false,
+        parentConversationId: '',
+        rootConversationId: '',
+      };
+    }
+
+    if (this.#sessions.some((s) => s.id === cleanId)) {
+      const entry = {
+        isSubagent: false,
+        parentConversationId: '',
+        rootConversationId: cleanId,
+        archived: false,
+        checkedAt: Date.now(),
+      };
+      this.#cacheConvRelation(cleanId, entry);
+      return { eligible: true, ...entry };
+    }
+
+    if (!this.isConfigured) {
+      return {
+        eligible: true,
+        isSubagent: false,
+        archived: false,
+        parentConversationId: '',
+        rootConversationId: cleanId,
+      };
+    }
+
+    const cached = this.#convRelationCache.get(cleanId);
+    if (cached && Date.now() - cached.checkedAt < 300000) {
+      return {
+        eligible: !cached.isSubagent && !cached.archived,
+        isSubagent: cached.isSubagent,
+        archived: cached.archived,
+        parentConversationId: cached.parentConversationId,
+        rootConversationId: cached.rootConversationId,
+      };
+    }
+
+    if (this.#inflightMetaChecks.has(cleanId)) {
+      return this.#inflightMetaChecks.get(cleanId);
+    }
+
+    const checkPromise = (async () => {
+      try {
+        const conv = await this.getConversation(cleanId);
+        const parentId = String(conv?.metadata?.parentConversationId || '').trim();
+        const archived = Boolean(conv?.annotations?.archived);
+        const isSubagent = Boolean(parentId);
+        let rootConversationId = isSubagent ? parentId : cleanId;
+
+        if (isSubagent) {
+          const seen = new Set([cleanId]);
+          let cur = parentId;
+          for (let depth = 0; depth < 2 && cur && !seen.has(cur); depth++) {
+            seen.add(cur);
+            if (this.#sessions.some((s) => s.id === cur)) {
+              rootConversationId = cur;
+              break;
+            }
+            const cachedParent = this.#convRelationCache.get(cur);
+            if (cachedParent && Date.now() - cachedParent.checkedAt < 300000) {
+              rootConversationId = cachedParent.rootConversationId || cur;
+              break;
+            }
+            if (!CONV_ID_RE.test(cur)) break;
+            try {
+              const parentConv = await this.getConversation(cur);
+              const grandParentId = String(parentConv?.metadata?.parentConversationId || '').trim();
+              if (!grandParentId) {
+                rootConversationId = cur;
+                break;
+              }
+              rootConversationId = grandParentId;
+              cur = grandParentId;
+            } catch {
+              break;
+            }
+          }
+        }
+
+        const entry = {
+          isSubagent,
+          parentConversationId: parentId,
+          rootConversationId,
+          archived,
+          checkedAt: Date.now(),
+        };
+        this.#cacheConvRelation(cleanId, entry);
+        return {
+          eligible: !isSubagent && !archived,
+          isSubagent,
+          archived,
+          parentConversationId: parentId,
+          rootConversationId,
+        };
+      } catch {
+        // Fail-open on transient RPC error so normal new conversations are not dropped.
+        return {
+          eligible: true,
+          isSubagent: false,
+          archived: false,
+          parentConversationId: '',
+          rootConversationId: cleanId,
+        };
+      } finally {
+        this.#inflightMetaChecks.delete(cleanId);
+      }
+    })();
+
+    this.#inflightMetaChecks.set(cleanId, checkPromise);
+    return checkPromise;
   }
 
   async listConversations({ pageSize = 20, includeArchived = false, parentConversationId = '' } = {}) {

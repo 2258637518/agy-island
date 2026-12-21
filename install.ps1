@@ -4,7 +4,7 @@
 
 .EXAMPLE
   # Online install or update (latest GitHub release):
-  irm https://github.com/GloomyBunny/agy-island/releases/latest/download/install.ps1 | iex
+  irm https://github.com/2258637518/agy-island/releases/latest/download/install.ps1 | iex
 
   # Offline: extract the release zip and double-click install.cmd, or run:
   powershell -ExecutionPolicy Bypass -File install.ps1 [-Source <zip|folder>] [-Yes]
@@ -24,7 +24,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$Repo        = 'GloomyBunny/agy-island'
+$Repo        = '2258637518/agy-island'
 $AssetName   = 'agy-island-win-x64.zip'
 $PluginDir   = Join-Path $env:USERPROFILE '.gemini\config\plugins\agy-island'
 $DataDir     = Join-Path $env:LOCALAPPDATA 'agy-island'

@@ -342,6 +342,10 @@ struct AppController {
       if (out.shouldRestorePrevFocus && out.targetRestoreHwnd && IsWindow(out.targetRestoreHwnd)) {
         SetForegroundWindow(out.targetRestoreHwnd);
       }
+    } else if (ps->slotId != "primary") {
+      std::string body = "{\"slotId\":\"" + EscapeJsonUtf8(ps->slotId) + "\"}";
+      httpQueue->Enqueue(
+          L"POST", L"/api/capsules/panel-collapsed", std::move(body), "capsule_panel_collapsed_" + ps->slotId);
     }
   }
 
@@ -353,6 +357,7 @@ struct AppController {
       }
     }
     bool collapsedAny = false;
+    std::vector<std::string> collapsedSatSlots;
     for (auto& kv : panels) {
       auto& ps = kv.second;
       if (!ps || !ps->win || !ps->sm.isExpanded() || ps->sm.isPinned()) continue;
@@ -365,6 +370,9 @@ struct AppController {
         RECT targetRect = capsuleManager->GetSlotRect(ps->slotId);
         ps->win->HideAndMaybeScheduleSuspend(targetRect);
         collapsedAny = true;
+        if (ps->slotId != "primary") {
+          collapsedSatSlots.push_back(ps->slotId);
+        }
       }
     }
     if (collapsedAny) {
@@ -372,6 +380,14 @@ struct AppController {
       SyncExpandedSlotsToCapsules();
       if (!HasAnyExpandedPanel()) {
         httpQueue->Enqueue(L"POST", L"/api/capsules/panel-collapsed", "{}", "capsule_panel_collapsed");
+      } else if (!collapsedSatSlots.empty()) {
+        std::string body = "{\"slotIds\":[";
+        for (size_t i = 0; i < collapsedSatSlots.size(); ++i) {
+          if (i > 0) body += ",";
+          body += "\"" + EscapeJsonUtf8(collapsedSatSlots[i]) + "\"";
+        }
+        body += "]}";
+        httpQueue->Enqueue(L"POST", L"/api/capsules/panel-collapsed", std::move(body), "capsule_panel_collapsed_batch");
       }
     }
   }

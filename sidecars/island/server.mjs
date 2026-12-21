@@ -286,6 +286,7 @@ export function createIslandServer({
     const now = Date.now();
     for (const [convId, st] of convStates.entries()) {
       if (!convId || convId === GLOBAL_CONV_KEY || convId === activeId) continue;
+      if (typeof convTracker.isKnownSubagent === 'function' && convTracker.isKnownSubagent(convId)) continue;
       if (st.phase !== 'thinking' && st.phase !== 'running_tool') continue;
       // Ignore stale non-background-task states older than 10 minutes.
       if (now - st.updatedAt > 10 * 60 * 1000) continue;
@@ -731,10 +732,82 @@ export function createIslandServer({
     }
   }
 
+  function extractAskQuestionPreview(payload) {
+    const rawQuestions = payload?.toolCall?.args?.questions;
+    if (Array.isArray(rawQuestions) && rawQuestions[0]?.question) {
+      return String(rawQuestions[0].question).trim();
+    }
+    if (typeof rawQuestions === 'string') {
+      try {
+        const parsedQ = JSON.parse(unquoteArg(rawQuestions));
+        if (Array.isArray(parsedQ) && parsedQ[0]?.question) {
+          return String(parsedQ[0].question).trim();
+        }
+      } catch {}
+    }
+    return '';
+  }
+
+  function cleanupConvStateEntry(convId) {
+    const existing = convStates.get(convId);
+    if (!existing) return;
+    if (existing.repliedTimer) {
+      clearTimeout(existing.repliedTimer);
+      existing.repliedTimer = null;
+    }
+    clearStopConfirmTimer(existing);
+    convStates.delete(convId);
+  }
+
   async function handleHookEvent(payload) {
     const eventName = String(payload?.hookEventName || '');
     const convId = String(payload?.conversationId || '');
     const transcriptPath = String(payload?.transcriptPath || '');
+
+    if (convId && typeof convTracker.inspectConversationEligibility === 'function') {
+      const meta = await convTracker.inspectConversationEligibility(convId);
+      if (meta?.isSubagent) {
+        cleanupConvStateEntry(convId);
+        const existingSat = capsuleRegistry.findSlotByConversation(convId);
+        if (existingSat && existingSat.kind === 'auto') {
+          capsuleRegistry.closeSlot(existingSat.slotId);
+        }
+
+        const rootParentId = meta.rootConversationId || meta.parentConversationId || '';
+        if (
+          rootParentId &&
+          (eventName === 'PreInvocation' || eventName === 'PreToolUse' || eventName === 'PostToolUse')
+        ) {
+          const parentSt = convStates.get(rootParentId);
+          if (parentSt && (parentSt.phase === 'thinking' || parentSt.phase === 'running_tool')) {
+            parentSt.updatedAt = Date.now();
+          }
+        }
+
+        const toolName = String(payload?.toolCall?.name || '');
+        if (eventName === 'PreToolUse' && toolName === 'ask_question') {
+          const questionPreview = extractAskQuestionPreview(payload);
+          cards.showHostAttentionCard({
+            conversationId: rootParentId || convTracker.activeConversationId || '',
+            title: 'AI 正在提问',
+            summary: questionPreview
+              ? `主窗口等待回答：${questionPreview.replace(/\s+/g, ' ').slice(0, 96)}`
+              : 'Antigravity 正在主窗口等待你的回答',
+            actionLabel: '前往主窗口',
+          });
+        } else if (eventName === 'PostToolUse' && toolName === 'ask_question') {
+          cards.dismissByTypeAndConversation(
+            'host_attention',
+            rootParentId || convTracker.activeConversationId || ''
+          );
+        }
+        return { ok: true, ignoredSubagent: true };
+      }
+      if (meta?.archived) {
+        cleanupConvStateEntry(convId);
+        return { ok: true, ignoredArchived: true };
+      }
+    }
 
     if (convId && transcriptPath) {
       msgTailer.setPathHint(convId, transcriptPath);
@@ -786,18 +859,7 @@ export function createIslandServer({
 
       // Always surface explicit AI questions independently of command-gate approvalMode.
       if (toolName === 'ask_question') {
-        let questionPreview = '';
-        const rawQuestions = payload?.toolCall?.args?.questions;
-        if (Array.isArray(rawQuestions) && rawQuestions[0]?.question) {
-          questionPreview = String(rawQuestions[0].question).trim();
-        } else if (typeof rawQuestions === 'string') {
-          try {
-            const parsedQ = JSON.parse(unquoteArg(rawQuestions));
-            if (Array.isArray(parsedQ) && parsedQ[0]?.question) {
-              questionPreview = String(parsedQ[0].question).trim();
-            }
-          } catch {}
-        }
+        const questionPreview = extractAskQuestionPreview(payload);
         cards.showHostAttentionCard({
           conversationId: convId,
           title: 'AI 正在提问',
@@ -871,7 +933,14 @@ export function createIslandServer({
       return { decision: 'passthrough' };
     }
 
-    const convId = String(payload?.conversationId || convTracker.activeConversationId || '');
+    const rawConvId = String(payload?.conversationId || '').trim();
+    let convId = rawConvId || convTracker.activeConversationId || '';
+    if (rawConvId && typeof convTracker.inspectConversationEligibility === 'function') {
+      const meta = await convTracker.inspectConversationEligibility(rawConvId);
+      if (meta?.isSubagent) {
+        convId = meta.rootConversationId || meta.parentConversationId || convTracker.activeConversationId || '';
+      }
+    }
     return cards.createApprovalRequest({
       conversationId: convId,
       command: cmd,
@@ -1338,7 +1407,12 @@ export function createIslandServer({
       }
 
       if (req.method === 'POST' && pathname === '/api/capsules/panel-collapsed') {
-        capsuleRegistry.onPanelCollapsed({ settings: settings.get() });
+        const body = await readJsonBody(req);
+        const slotId = typeof body?.slotId === 'string' ? body.slotId.trim() : '';
+        const slotIds = Array.isArray(body?.slotIds)
+          ? body.slotIds.map((x) => String(x || '').trim()).filter(Boolean)
+          : null;
+        capsuleRegistry.onPanelCollapsed({ settings: settings.get(), slotId, slotIds });
         sendJson(res, 200, { ok: true });
         return;
       }

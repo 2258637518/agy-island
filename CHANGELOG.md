@@ -17,4 +17,4 @@
 - **安全**：Sidecar 仅绑定 `127.0.0.1`，Bearer Token 鉴权，Origin/Host 校验，命令白名单。
 - **原生外壳**：C++20 Win32 + Direct2D + WebView2 静态链接单文件，弹簧物理动画与统一帧调度器。
 
-[1.0.0]: https://github.com/GloomyBunny/agy-island/releases/tag/v1.0.0
+[1.0.0]: https://github.com/2258637518/agy-island/releases/tag/v1.0.0

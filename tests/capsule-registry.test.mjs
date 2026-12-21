@@ -79,7 +79,20 @@ test('CapsuleRegistry enforces maxAutoCapsules, allows pinned bypass up to HARD_
     convStates,
     sessions: [{ id: 'conv-b', title: '任务B', runState: 'RUN_STATE_IDLE' }],
   });
-  const reclaimed = reg.onPanelCollapsed({ settings: baseSettings });
+  // Sync right after activation must NOT kill satB while its independent panel is open.
+  reg.sync({
+    activeConversationId: 'conv-a',
+    backgroundRunning: bg.filter((x) => x.id !== 'conv-b'),
+    convStates,
+    sessions: [{ id: 'conv-a', title: '主任务A' }, { id: 'conv-b', title: '任务B', runState: 'RUN_STATE_IDLE' }, ...bg.slice(1)],
+    settings: baseSettings,
+  });
+  assert.ok(reg.getSlot(satB.slotId), 'finished auto satellite must remain alive after activation until collapsed');
+  // Collapsing primary must NOT reclaim satB.
+  assert.equal(reg.onPanelCollapsed({ settings: baseSettings, slotId: 'primary' }), false);
+  assert.ok(reg.getSlot(satB.slotId));
+  // Collapsing satB itself reclaims it cleanly.
+  const reclaimed = reg.onPanelCollapsed({ settings: baseSettings, slotId: satB.slotId });
   assert.equal(reclaimed, true);
   assert.equal(reg.getTotalCount(), 4); // satB removed; pinned conv-d & conv-e untouched!
 

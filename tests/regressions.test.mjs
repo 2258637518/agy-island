@@ -164,3 +164,238 @@ test('server security & lifecycle regressions: query token rejected, quit endpoi
     rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+test('server filters subagent hooks from spawning satellites and routes subagent interactive cards to parent', async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'agy-island-subagent-'));
+  const runtimeDir = join(tempRoot, 'runtime');
+  const appDataDir = join(tempRoot, 'appdata');
+  const token = 'subagent-test-token';
+  const convMain = '11111111-1111-4111-8111-111111111111';
+  const convSub = '22222222-2222-4222-8222-222222222222';
+
+  const convMap = new Map([
+    [
+      convMain,
+      {
+        id: convMain,
+        metadata: { projectId: 'proj-a', parentConversationId: '' },
+        annotations: { title: '主对话' },
+        state: { runState: 'RUN_STATE_RUNNING' },
+      },
+    ],
+    [
+      convSub,
+      {
+        id: convSub,
+        metadata: { projectId: 'proj-a', parentConversationId: convMain },
+        annotations: { title: '子代理任务' },
+        state: { runState: 'RUN_STATE_RUNNING' },
+      },
+    ],
+  ]);
+
+  const tracker = new ConversationTracker({
+    lsAddress: '127.0.0.1:1',
+    csrfToken: 'tok',
+    fetchImpl: async (url, init) => {
+      const body = JSON.parse(init?.body || '{}');
+      if (String(url).includes('ListConversations')) {
+        return { ok: true, json: async () => ({ conversations: Array.from(convMap.values()) }) };
+      }
+      if (String(url).includes('GetConversation')) {
+        return { ok: true, json: async () => ({ conversation: convMap.get(body.conversationId) || null }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    },
+  });
+
+  const srv = createIslandServer({
+    runtimeDir,
+    appDataDir,
+    port: 0,
+    token,
+    tracker,
+    enablePolling: false,
+    spawnNative: false,
+  });
+  const { port } = await srv.start();
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    await tracker.refresh();
+    // Main conversation starts
+    await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ hookEventName: 'PreInvocation', conversationId: convMain }),
+    });
+
+    // Subagent lifecycle events must NOT spawn a satellite or enter backgroundRunning
+    for (const ev of [
+      { hookEventName: 'PreInvocation', conversationId: convSub },
+      { hookEventName: 'PreToolUse', conversationId: convSub, toolCall: { id: 't1', name: 'read_file', args: {} } },
+      { hookEventName: 'PostToolUse', conversationId: convSub, toolCall: { id: 't1', name: 'read_file', args: {} } },
+    ]) {
+      await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(ev),
+      });
+    }
+
+    let st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    assert.equal(st.capsules.length, 1, 'subagent must not spawn a satellite capsule');
+    assert.equal(st.backgroundRunning.some((b) => b.id === convSub), false);
+
+    // Subagent Stop must NOT emit a turn_complete card
+    await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ hookEventName: 'Stop', conversationId: convSub }),
+    });
+    st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    assert.equal(st.cards.some((c) => c.type === 'turn_complete'), false);
+
+    // Subagent ask_question routes host_attention card to parent conversation
+    await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        hookEventName: 'PreToolUse',
+        conversationId: convSub,
+        toolCall: { id: 'aq-sub', name: 'ask_question', args: { questions: [{ question: '子代理提问' }] } },
+      }),
+    });
+    st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    assert.ok(
+      st.cards.some((c) => c.type === 'host_attention' && c.conversationId === convMain),
+      `expected subagent ask_question card routed to parent ${convMain}, got ${JSON.stringify(st.cards)}`
+    );
+
+    // Subagent run_command gate routes tool_approval card to parent conversation
+    await fetch(`http://127.0.0.1:${port}/api/settings`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ approvalMode: 'custom_rules', approvalRules: ['rm -rf'] }),
+    });
+    const gatePromise = fetch(`http://127.0.0.1:${port}/api/hooks/pre-tool-gate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        hookEventName: 'PreToolUse',
+        conversationId: convSub,
+        toolCall: { id: 'cmd-sub', name: 'run_command', args: { CommandLine: 'rm -rf /tmp/x' } },
+      }),
+    });
+    // Wait briefly for approval card to register
+    let approvalCard = null;
+    for (let i = 0; i < 20; i++) {
+      st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+      approvalCard = st.cards.find((c) => c.type === 'tool_approval');
+      if (approvalCard) break;
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    assert.ok(approvalCard, 'expected tool_approval card');
+    assert.equal(approvalCard.conversationId, convMain);
+
+    await fetch(`http://127.0.0.1:${port}/api/cards/${encodeURIComponent(approvalCard.cardId)}/action`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ actionId: 'allow' }),
+    });
+    const gateRes = await (await gatePromise).json();
+    assert.equal(gateRes.decision, 'allow');
+  } finally {
+    await srv.close();
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('burn_after_read auto satellite survives activation click and reclaims only when its own panel collapses', async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'agy-island-burn-'));
+  const runtimeDir = join(tempRoot, 'runtime');
+  const appDataDir = join(tempRoot, 'appdata');
+  const token = 'burn-test-token';
+  const convMain = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const convBg = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+  const srv = createIslandServer({
+    runtimeDir,
+    appDataDir,
+    port: 0,
+    token,
+    enablePolling: false,
+    spawnNative: false,
+  });
+  const { port } = await srv.start();
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    await fetch(`http://127.0.0.1:${port}/api/settings`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ multiCapsuleEnabled: true, satelliteReclaimMode: 'burn_after_read' }),
+    });
+    // Main conv becomes active & running, then convBg runs concurrently -> spawns auto satellite
+    await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ hookEventName: 'PreInvocation', conversationId: convMain }),
+    });
+    await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ hookEventName: 'PreInvocation', conversationId: convBg }),
+    });
+    let st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    const sat = st.capsules.find((c) => c.conversationId === convBg);
+    assert.ok(sat && sat.kind === 'auto', 'expected auto satellite for concurrent background conversation');
+
+    // convBg finishes -> auto satellite enters replied state
+    await fetch(`http://127.0.0.1:${port}/api/hooks/event`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ hookEventName: 'Stop', conversationId: convBg }),
+    });
+
+    // Clicking the finished auto satellite calls /api/capsules/activate; satellite MUST stay alive!
+    const actRes = await fetch(`http://127.0.0.1:${port}/api/capsules/activate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ slotId: sat.slotId, conversationId: convBg }),
+    });
+    assert.equal(actRes.status, 200);
+    st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    assert.ok(
+      st.capsules.some((c) => c.slotId === sat.slotId),
+      'auto satellite must NOT be immediately destroyed upon activation'
+    );
+
+    // Collapsing primary panel must NOT destroy the open satellite
+    await fetch(`http://127.0.0.1:${port}/api/capsules/panel-collapsed`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ slotId: 'primary' }),
+    });
+    st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    assert.ok(st.capsules.some((c) => c.slotId === sat.slotId));
+
+    // Collapsing the satellite's own panel reclaims it cleanly
+    await fetch(`http://127.0.0.1:${port}/api/capsules/panel-collapsed`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ slotId: sat.slotId }),
+    });
+    st = await (await fetch(`http://127.0.0.1:${port}/api/state`, { headers })).json();
+    assert.equal(st.capsules.some((c) => c.slotId === sat.slotId), false);
+  } finally {
+    await srv.close();
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
