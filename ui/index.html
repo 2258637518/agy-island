@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agy Island</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="shell">
+    <div id="wallpaper-layer" class="wallpaper-layer hidden" aria-hidden="true">
+      <div id="wallpaper-img" class="wallpaper-img"></div>
+      <div class="wallpaper-scrim"></div>
+    </div>
+    <div class="prism-top-rim" aria-hidden="true"></div>
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div id="drag-handle" class="status-drag-pill" title="拖拽调整位置或尺寸（任务栏仅调尺寸）· 双击切换侧边停靠栏">
+          <span id="status-dot" class="status-dot status-idle" title="空闲"></span>
+          <span id="status-label" class="status-label">空闲</span>
+        </div>
+        <div class="session-picker-wrap">
+          <button
+            id="session-picker-btn"
+            type="button"
+            class="session-select session-picker-btn"
+            aria-label="切换对话"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            title="切换对话 · 右键历史条目可固定或管理常驻子岛"
+          >
+            <span id="session-picker-label" class="session-picker-label">新建对话（通用）</span>
+            <svg class="session-picker-chevron" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2.6 4.4L6 7.8l3.4-3.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+        <button id="btn-new-session" class="icon-btn" title="重置当前槽位为空白草稿">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M8 3.2v9.6M3.2 8h9.6" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button id="btn-new-capsule" class="icon-btn" title="派生常驻草稿子岛（不覆写当前槽位，上限 5）">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="1.8" y="4.2" width="12.4" height="7.6" rx="3.8" />
+            <path d="M8 6.1v3.8M6.1 8h3.8" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-focus-host" class="icon-btn" title="切回 Antigravity 主窗口">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M9.5 2.5h4v4M13.5 2.5L7.8 8.2M6.5 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button id="btn-side-dock" class="icon-btn" title="切换侧边停靠栏" aria-pressed="false">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="2.2" y="2.5" width="11.6" height="11" rx="1.6" />
+            <path d="M9.6 2.5v11" />
+          </svg>
+        </button>
+        <button id="btn-pin" class="icon-btn" title="保持面板展开（失焦不自动收起）" aria-pressed="false">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M9.8 2.4l3.8 3.8-1.4 1.4-1-.4-2.6 2.6.4 1.8-1.1 1.1-2.6-2.6-2.9 2.9-.7-.7 2.9-2.9-2.6-2.6 1.1-1.1 1.8.4 2.6-2.6-.4-1z" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" title="偏好设置">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="8" cy="8" r="2.2" />
+            <path d="M8 1.8v1.3M8 12.9v1.3M3.6 3.6l.9.9M11.5 11.5l.9.9M1.8 8h1.3M12.9 8h1.3M3.6 12.4l.9-.9M11.5 4.5l.9-.9" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button id="btn-collapse" class="icon-btn" title="收起面板（Esc 为分层退出）">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M4 9.5L8 5.5l4 4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Background task banner (when other threads are running) -->
+    <div id="bg-banner" class="bg-banner hidden"></div>
+
+    <!-- Active Micro Card Banner inside panel (if pending) -->
+    <div id="panel-cards" class="panel-cards hidden"></div>
+
+    <!-- Main Chat Stage -->
+    <div id="chat-stage" class="chat-stage">
+      <main id="chat-view" class="chat-view">
+        <div id="messages" class="messages" role="log" aria-live="polite"></div>
+        <div id="live-thinking" class="live-thinking hidden" aria-live="polite">
+          <span class="live-thinking-dot"></span>
+          <div class="live-thinking-body">
+            <div id="live-thinking-title" class="live-thinking-title">思考中…</div>
+            <div id="live-thinking-sub" class="live-thinking-sub hidden"></div>
+          </div>
+        </div>
+        <div id="empty-state" class="empty-state hidden">
+          <div id="empty-title" class="empty-title">空白草稿</div>
+          <div id="empty-sub" class="empty-sub">发送首条消息时创建新对话，或从顶部列表选择历史记录继续</div>
+          <div id="draft-project-bar" class="draft-project-bar hidden">
+            <span class="draft-project-label">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <path d="M2.2 4.4A1.2 1.2 0 0 1 3.4 3.2h3l1.3 1.4h4.9a1.2 1.2 0 0 1 1.2 1.2v5.8a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2V4.4z" stroke-linejoin="round" />
+              </svg>
+              所属项目
+            </span>
+            <select id="draft-project-select" class="draft-project-select" aria-label="选择新建对话所属项目">
+              <option value="">通用对话（不绑定项目）</option>
+            </select>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Settings View (4-Tab Segmented Layout with Dedicated Shortcuts Page) -->
+    <section id="settings-view" class="settings-view hidden">
+      <div class="settings-header">
+        <span class="settings-title">偏好设置</span>
+        <button id="btn-settings-back" class="text-btn">返回对话</button>
+      </div>
+
+      <nav id="settings-tabs" class="settings-tabs" role="tablist" aria-label="设置分类">
+        <button type="button" class="settings-tab active" data-settings-tab="general" role="tab" aria-selected="true">常规与子岛</button>
+        <button type="button" class="settings-tab" data-settings-tab="appearance" role="tab" aria-selected="false">外观与壁纸</button>
+        <button type="button" class="settings-tab" data-settings-tab="shortcuts" role="tab" aria-selected="false">快捷键</button>
+        <button type="button" class="settings-tab" data-settings-tab="security" role="tab" aria-selected="false">命令门控</button>
+      </nav>
+
+      <div class="settings-scroll">
+        <!-- Tab 1: General & Multi-Island -->
+        <div class="settings-pane active" data-settings-pane="general">
+          <div class="studio-card multi-island-card">
+            <label class="toggle-item compact-toggle">
+              <input id="setting-multi-capsule" type="checkbox" checked />
+              <span><strong>多子岛并发模式</strong>（即时生效）：并发对话各自派生子岛，同区自动排开，拖拽可独立停靠；关闭时暂隐常驻子岛，新建或固定将自动重开</span>
+            </label>
+
+            <div id="multi-capsule-options" class="multi-capsule-options">
+              <div class="setting-row-grid">
+                <div class="setting-group">
+                  <label class="setting-label" for="setting-max-auto-capsules">最大自动槽位数（含主岛 · 即时生效）</label>
+                  <select id="setting-max-auto-capsules" class="select-input">
+                    <option value="2">2 个</option>
+                    <option value="3" selected>3 个（默认）</option>
+                    <option value="4">4 个</option>
+                    <option value="5">5 个（上限）</option>
+                  </select>
+                </div>
+
+                <div class="setting-group">
+                  <label class="setting-label" for="setting-reclaim-mode">临时子岛回收策略（即时生效）</label>
+                  <select id="setting-reclaim-mode" class="select-input">
+                    <option value="burn_after_read" selected>查看后自动销毁子岛（不删对话）</option>
+                    <option value="auto_timer">完成后定时销毁</option>
+                    <option value="manual">仅手动关闭（右键 / 中键）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="auto-close-sec-box" class="setting-group hidden">
+                <label class="setting-label" for="setting-auto-close-sec">完成后自动销毁延时（即时生效）</label>
+                <select id="setting-auto-close-sec" class="select-input">
+                  <option value="30">30 秒</option>
+                  <option value="60">1 分钟</option>
+                  <option value="180" selected>3 分钟</option>
+                  <option value="300">5 分钟</option>
+                  <option value="600">10 分钟</option>
+                </select>
+              </div>
+              <div class="setting-hint">常驻子岛不受自动槽位上限限制（桌面总上限 5 个主/子岛），且不会自动回收。</div>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label" for="setting-startup-session-mode">冷启动对话策略（即时生效）</label>
+            <select id="setting-startup-session-mode" class="select-input">
+              <option value="standby">停留在空白草稿（默认，不预载历史）</option>
+              <option value="resume_last">恢复上次关闭前的最后一条对话</option>
+            </select>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label" for="setting-dock-mode">主岛停靠位置（自动同步）</label>
+            <select id="setting-dock-mode" class="select-input">
+              <option value="edge">屏幕边缘磁吸（顶 / 左 / 右，默认）</option>
+              <option value="taskbar_left">任务栏空白区 · 靠左</option>
+              <option value="taskbar_right">任务栏空白区 · 靠右</option>
+            </select>
+          </div>
+
+          <div class="setting-row-grid">
+            <div class="setting-group">
+              <label class="setting-label" for="setting-expand-mode">展开位置模式（自动同步）</label>
+              <select id="setting-expand-mode" class="select-input">
+                <option value="top_drop">顶边下拉</option>
+                <option value="spotlight">居中浮层（仅顶边停靠生效）</option>
+              </select>
+            </div>
+
+            <div class="setting-group">
+              <label class="setting-label" for="setting-monitor-mode">显示器定位（自动同步）</label>
+              <select id="setting-monitor-mode" class="select-input">
+                <option value="active">跟随当前活跃窗口显示器</option>
+                <option value="primary">固定在主显示器</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-toggles">
+            <label class="toggle-item">
+              <input id="setting-notify-complete" type="checkbox" checked />
+              <span>回复完成摘要提醒（宿主在后台时触发；任务栏 ≥360 DIP 原地展开，主岛其余停靠模式弹出气泡）</span>
+            </label>
+            <label class="toggle-item">
+              <input id="setting-notify-sound" type="checkbox" checked />
+              <span>回复完成时播放系统提示音</span>
+            </label>
+            <label class="toggle-item">
+              <input id="setting-fullscreen-hide" type="checkbox" checked />
+              <span>全屏应用时自动隐藏状态岛（紧急卡片除外）</span>
+            </label>
+            <label class="toggle-item">
+              <input id="setting-capsule-peek" type="checkbox" />
+              <span>全局静默指示模式（贴边微光条 / 任务栏光球；任务栏空白 &lt;128 DIP 强制启用）</span>
+            </label>
+          </div>
+          <div class="setting-hint">以上开关与停靠选项均支持即时预览并自动防抖保存。</div>
+        </div>
+
+        <!-- Tab 2: Appearance & Wallpaper -->
+        <div class="settings-pane" data-settings-pane="appearance">
+          <div class="setting-group">
+            <label class="setting-label">色彩主题（面板与桌面主/子岛同步 · 即时生效）</label>
+            <div id="theme-picker" class="theme-picker-grid" role="radiogroup" aria-label="选择主题风格">
+              <button type="button" class="theme-card" data-theme-val="obsidian">
+                <span class="theme-swatch swatch-obsidian"></span>
+                <span class="theme-meta"><strong>Obsidian</strong><small>黑曜</small></span>
+              </button>
+              <button type="button" class="theme-card" data-theme-val="titanium">
+                <span class="theme-swatch swatch-titanium"></span>
+                <span class="theme-meta"><strong>Titanium</strong><small>钛蓝</small></span>
+              </button>
+              <button type="button" class="theme-card" data-theme-val="warm">
+                <span class="theme-swatch swatch-warm"></span>
+                <span class="theme-meta"><strong>Warm</strong><small>暖墨</small></span>
+              </button>
+              <button type="button" class="theme-card" data-theme-val="daylight">
+                <span class="theme-swatch swatch-daylight"></span>
+                <span class="theme-meta"><strong>Daylight</strong><small>白昼</small></span>
+              </button>
+              <button type="button" class="theme-card" data-theme-val="auto">
+                <span class="theme-swatch swatch-auto"></span>
+                <span class="theme-meta"><strong>System</strong><small>跟随系统</small></span>
+              </button>
+              <button type="button" class="theme-card" data-theme-val="custom">
+                <span id="swatch-custom" class="theme-swatch swatch-custom"></span>
+                <span class="theme-meta"><strong>Custom</strong><small>自定义</small></span>
+              </button>
+            </div>
+
+            <!-- Custom Color Studio -->
+            <div class="studio-card">
+              <div class="studio-row">
+                <div class="color-field">
+                  <span class="color-field-label">主题强调色</span>
+                  <div class="color-input-wrap">
+                    <input id="setting-custom-accent" type="color" class="color-picker-input" value="#5b89d6" aria-label="选择主题强调色" />
+                    <code id="custom-accent-hex" class="color-hex-tag">预设默认</code>
+                    <button id="btn-reset-accent" type="button" class="ghost-btn compact-btn">重置</button>
+                  </div>
+                </div>
+                <div class="color-field">
+                  <span class="color-field-label">画布底色（修改后切至 Custom）</span>
+                  <div class="color-input-wrap">
+                    <input id="setting-custom-surface" type="color" class="color-picker-input" value="#121826" aria-label="选择画布底色" />
+                    <code id="custom-surface-hex" class="color-hex-tag">#121826</code>
+                  </div>
+                </div>
+              </div>
+              <div id="accent-swatches" class="accent-swatches" aria-label="快捷强调色">
+                <button type="button" class="accent-dot" data-color="#5b89d6" style="--dot:#5b89d6" title="钴蓝"></button>
+                <button type="button" class="accent-dot" data-color="#a78bfa" style="--dot:#a78bfa" title="棱镜紫"></button>
+                <button type="button" class="accent-dot" data-color="#34d399" style="--dot:#34d399" title="翡翠绿"></button>
+                <button type="button" class="accent-dot" data-color="#22d3ee" style="--dot:#22d3ee" title="极光青"></button>
+                <button type="button" class="accent-dot" data-color="#f472b6" style="--dot:#f472b6" title="樱花粉"></button>
+                <button type="button" class="accent-dot" data-color="#f97316" style="--dot:#f97316" title="落日橘"></button>
+                <button type="button" class="accent-dot" data-color="#fb7185" style="--dot:#fb7185" title="玫瑰红"></button>
+                <button type="button" class="accent-dot" data-color="#eab308" style="--dot:#eab308" title="香槟金"></button>
+              </div>
+              <div class="setting-hint">配色实时同步至面板与桌面主/子岛，并自动按底色亮度适配文字对比度。</div>
+            </div>
+          </div>
+
+          <!-- Custom Wallpaper Studio -->
+          <div class="setting-group">
+            <label class="setting-label">面板壁纸（PNG / JPG / WebP / GIF，≤8 MB · 即时生效）</label>
+            <div class="studio-card wallpaper-studio">
+              <div class="wallpaper-top-row">
+                <div id="wallpaper-thumb" class="wallpaper-thumb empty">无壁纸</div>
+                <div class="wallpaper-actions">
+                  <div class="wallpaper-btn-row">
+                    <input id="wallpaper-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+                    <button id="btn-choose-wallpaper" type="button" class="action-btn compact-btn">选择图片…</button>
+                    <button id="btn-clear-wallpaper" type="button" class="ghost-btn compact-btn">清除壁纸</button>
+                  </div>
+                  <label class="toggle-item compact-toggle">
+                    <input id="setting-wallpaper-enabled" type="checkbox" />
+                    <span>启用壁纸</span>
+                  </label>
+                </div>
+              </div>
+              <div class="setting-row-grid">
+                <div class="setting-group">
+                  <label class="setting-label" for="setting-wallpaper-opacity">壁纸不透明度 (<span id="wallpaper-opacity-val">36</span>%)</label>
+                  <input id="setting-wallpaper-opacity" type="range" min="5" max="85" step="1" value="36" />
+                </div>
+                <div class="setting-group">
+                  <label class="setting-label" for="setting-wallpaper-blur">模糊半径 (<span id="wallpaper-blur-val">6</span>px)</label>
+                  <input id="setting-wallpaper-blur" type="range" min="0" max="24" step="1" value="6" />
+                </div>
+              </div>
+              <div class="wallpaper-fit-row">
+                <label class="setting-label" for="setting-wallpaper-fit">填充模式</label>
+                <select id="setting-wallpaper-fit" class="select-input compact-select">
+                  <option value="cover">裁切铺满（无黑边）</option>
+                  <option value="contain">完整居中显示</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row-grid">
+            <div class="setting-group">
+              <label class="setting-label" for="setting-motion-tier">动效曲线（即时生效）</label>
+              <select id="setting-motion-tier" class="select-input">
+                <option value="spring">阻尼弹簧（默认）</option>
+                <option value="subtle">线性顺滑（无过冲）</option>
+                <option value="off">禁用动效（直切）</option>
+              </select>
+            </div>
+
+            <div class="setting-group">
+              <label class="setting-label" for="setting-panel-backdrop">底板材质（即时生效）</label>
+              <select id="setting-panel-backdrop" class="select-input">
+                <option value="acrylic">Acrylic 毛玻璃（Win11 22H2+）</option>
+                <option value="solid">高对比实色</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row-grid">
+            <div class="setting-group">
+              <label class="setting-label" for="setting-font-size">正文字号 (<span id="font-size-val">13</span>px · 自动同步)</label>
+              <input id="setting-font-size" type="range" min="11" max="18" step="1" value="13" />
+            </div>
+            <div class="setting-group">
+              <label class="setting-label" for="setting-opacity">面板不透明度 (<span id="opacity-val">100</span>% · 自动同步)</label>
+              <input id="setting-opacity" type="range" min="72" max="100" step="1" value="100" />
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label" for="setting-anim-fps">渲染帧率上限 (<span id="anim-fps-val">120</span> FPS · 自动同步)</label>
+            <input id="setting-anim-fps" type="range" min="30" max="120" step="15" value="120" />
+            <div class="setting-hint">支持 30–120 FPS（形变与展开最高 120 FPS，静态呼吸自动降频至 30 FPS）。</div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Dedicated Shortcuts Page -->
+        <div class="settings-pane" data-settings-pane="shortcuts">
+          <div class="setting-group">
+            <label class="setting-label">全局唤醒键（禁含 Esc 组合 · 需点击应用）</label>
+            <div class="hotkey-row">
+              <input id="setting-hotkey" type="text" class="text-input" readonly value="Alt+Q" />
+              <button id="btn-record-hotkey" class="action-btn">录制</button>
+              <button id="btn-reset-hotkey" class="ghost-btn">默认</button>
+            </div>
+            <div id="hotkey-hint" class="setting-hint">点击「录制」后按下组合键（如 Alt+Q、Ctrl+Shift+Space）；Esc 取消录制。</div>
+          </div>
+
+          <div class="setting-group shortcuts-section">
+            <div class="shortcuts-header">
+              <label class="setting-label">面板内快捷键（聚焦时生效，清空即禁用 · 需点击应用）</label>
+              <button id="btn-reset-all-shortcuts" type="button" class="ghost-btn compact-btn">全部恢复默认</button>
+            </div>
+            <div id="shortcuts-list" class="shortcuts-list"></div>
+            <div id="shortcuts-hint" class="setting-hint">支持 Ctrl / Alt / Shift / Win 组合，F1–F12 可独立绑定；Win 键组合可能受系统拦截。</div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Security & Approval -->
+        <div class="settings-pane" data-settings-pane="security">
+          <div class="setting-group">
+            <label class="setting-label" for="setting-approval-mode">命令门控策略（需点击应用）</label>
+            <select id="setting-approval-mode" class="select-input">
+              <option value="host_default">委托宿主权限策略（默认）</option>
+              <option value="custom_rules">正则命令门控（命中终端命令时于状态岛旁弹出审批卡）</option>
+              <option value="off">关闭命令门控</option>
+            </select>
+          </div>
+
+          <div id="custom-rules-box" class="setting-group hidden">
+            <label class="setting-label" for="setting-approval-rules">拦截正则规则（每行一条，忽略大小写，仅匹配终端 CommandLine）</label>
+            <textarea id="setting-approval-rules" class="textarea-input" rows="6"></textarea>
+          </div>
+          <div class="setting-hint">AI 主动提问始终弹出独立提醒卡片，不受命令门控策略影响；保存时会自动拦截存在回溯风险的正则。</div>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <button id="btn-save-settings" class="primary-btn">应用变更</button>
+        <span id="settings-status" class="settings-status"></span>
+      </div>
+    </section>
+
+    <!-- Bottom Composer -->
+    <footer id="composer" class="composer">
+      <div id="slash-menu" class="slash-menu hidden" role="listbox" aria-label="快捷功能指令"></div>
+      <div id="composer-notice" class="composer-notice hidden"></div>
+      <div id="composer-context" class="composer-context hidden"></div>
+      <div id="composer-attachments" class="composer-attachments hidden"></div>
+      <div class="composer-input-row">
+        <div class="composer-box">
+          <textarea
+            id="prompt-input"
+            class="prompt-input"
+            rows="1"
+            aria-label="输入消息"
+            placeholder="输入消息 · / 指令 · Ctrl+V 贴图 · Shift+Enter 换行"
+          ></textarea>
+        </div>
+        <div class="composer-actions">
+          <div id="turn-nav" class="turn-nav hidden" aria-label="AI 回复快捷跳转">
+            <button id="btn-prev-reply" type="button" class="turn-nav-btn" title="上一条 AI 回复">↑</button>
+            <span id="turn-nav-counter" class="turn-nav-counter">1/1</span>
+            <button id="btn-next-reply" type="button" class="turn-nav-btn" title="下一条 AI 回复">↓</button>
+          </div>
+          <button id="btn-send" class="send-btn" title="发送 (Enter · Shift+Enter 换行)">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M8 12.5V3.5M4 7.2L8 3.2l4 4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Custom History Session Dropdown (supports right-click pin capsule) -->
+    <div id="session-dropdown" class="session-dropdown hidden" role="listbox" aria-label="对话列表"></div>
+
+    <!-- Custom Floating Context Menu for History Conversations -->
+    <div id="session-context-menu" class="session-context-menu hidden" role="menu" aria-label="对话快捷操作"></div>
+
+    <!-- Image Lightbox Overlay -->
+    <div id="image-lightbox" class="image-lightbox hidden" role="dialog" aria-modal="true" aria-label="图片大图预览">
+      <button id="btn-lightbox-close" type="button" class="lightbox-close" title="关闭预览">×</button>
+      <img id="lightbox-img" class="lightbox-img" alt="图片预览" />
+      <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

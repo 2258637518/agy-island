@@ -1,0 +1,17 @@
+{
+  "name": "agy-island",
+  "displayName": "Agy Island",
+  "description": "Google Antigravity Windows 桌面悬浮主/子岛：支持屏幕边缘与任务栏停靠、多槽位并发追踪、实时双向对话与正则命令门控。",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "GloomyBunny"
+  },
+  "homepage": "https://github.com/GloomyBunny/agy-island",
+  "repository": "https://github.com/GloomyBunny/agy-island",
+  "suggestedPrompts": [
+    "检查 Agy Island 运行状态与监听端口",
+    "切换 Agy Island 命令门控模式或修改全局唤醒键",
+    "诊断 Agy Island 原生外壳与后台服务状态"
+  ]
+}

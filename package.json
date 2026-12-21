@@ -1,0 +1,26 @@
+{
+  "name": "agy-island",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Google Antigravity Windows desktop floating island plugin.",
+  "license": "MIT",
+  "author": "GloomyBunny",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GloomyBunny/agy-island.git"
+  },
+  "os": [
+    "win32"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build:native": "powershell -ExecutionPolicy Bypass -File native/win32/build.ps1",
+    "deploy": "powershell -ExecutionPolicy Bypass -File scripts/deploy-plugin.ps1 -Deploy",
+    "rollback": "powershell -ExecutionPolicy Bypass -File scripts/deploy-plugin.ps1 -Rollback",
+    "package": "powershell -ExecutionPolicy Bypass -File scripts/package-release.ps1"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "command": "node",
+  "args": [
+    "server.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "Agy Island",
+  "description": "Antigravity interactive floating island sidecar and native Win32 shell supervisor."
+}
