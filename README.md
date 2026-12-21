@@ -1,6 +1,16 @@
-# Agy Island（Antigravity 交互式灵动岛）
+<div align="center">
 
-![version](https://img.shields.io/badge/version-1.0.0-blue) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![license](https://img.shields.io/badge/license-MIT-green)
+# Agy Island
+
+**Google Antigravity Windows 桌面交互式灵动岛插件**
+
+![version](https://img.shields.io/badge/version-1.0.0-blue)
+![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)
+![license](https://img.shields.io/badge/license-MIT-green)
+
+**简体中文** | [English](README_EN.md)
+
+</div>
 
 Windows 桌面极简交互式悬浮主/子岛插件：平时作为无焦点状态岛停驻在屏幕边缘或任务栏空白区，通过单击或全局唤醒键（默认 `Alt+Q`，支持录制自定义）随时展开与 Antigravity 主窗口双向同步的对话面板，并支持多子岛并发追踪、非抢焦通知卡片、一键切回宿主窗口与命令门控。
 
@@ -116,19 +126,3 @@ npm run rollback
 ## 许可证
 
 [MIT](LICENSE) © 2026 GloomyBunny
-
----
-
-## English Summary
-
-**Agy Island** is a minimalist interactive floating island plugin for Google Antigravity on Windows. It combines a native C++20 Win32/Direct2D/WebView2 shell with a Node.js ESM sidecar using official Antigravity local APIs (`ConversationService`, `agentapi --as-user`, `hooks.json`, and `transcript.jsonl`) — with zero third-party plugin dependencies.
-
-**One-line install / update (PowerShell):**
-```powershell
-irm https://github.com/2258637518/agy-island/releases/latest/download/install.ps1 | iex
-```
-Or download `agy-island-win-x64.zip` from [Releases](https://github.com/2258637518/agy-island/releases), extract it, and double-click `install.cmd`. Requires Windows 10 1809+ / 11 x64, Node.js ≥ 20, and the WebView2 Runtime.
-
-**Build from source:** `npm run build:native && npm test && npm run package` (requires Visual Studio 2022+ with C++ workload).
-
-Licensed under the [MIT License](LICENSE).
